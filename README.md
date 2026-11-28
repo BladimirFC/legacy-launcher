@@ -37,7 +37,7 @@ El paquete no tiene firma de editor de Windows. La conexión real al juego debe 
 - Consulta el protocolo UDP de SA-MP para mostrar jugadores, capacidad y tiempo de respuesta.
 - Abre `samp.exe` con la dirección del servidor y guarda el nombre en la configuración de SA-MP de Windows.
 - Abre exclusivamente invitaciones HTTPS de Discord validadas.
-- Muestra **Jugando a Legacy Launcher** en Discord durante una sesión de **Legacy Roleplay**, con los jugadores conectados y la capacidad del servidor.
+- Muestra la actividad del launcher en Discord durante una sesión de **Legacy Roleplay**, con los jugadores conectados y la capacidad del servidor.
 - Diferencia entre servidor sin configurar, sin respuesta y en línea. Si el servidor tiene las consultas UDP desactivadas, puede aparecer sin respuesta aunque permita entrar a jugar.
 
 ## Desarrollo
@@ -64,7 +64,7 @@ Antes de compilar, edita `launcher-config.json`:
   "serverHost": "",
   "serverPort": 7777,
   "discordUrl": "",
-  "discordApplicationId": ""
+  "discordApplicationId": "1505357433722376313"
 }
 ```
 
@@ -72,7 +72,7 @@ Sustituye `serverHost` por la IP o el dominio **sin** `samp://`, `http://` ni pu
 
 ### Actividad de Discord
 
-Registra una aplicación llamada **Legacy Launcher** en el [Portal de Desarrolladores de Discord](https://discord.com/developers/applications). Copia el **Application ID** de **General Information** a `discordApplicationId` como texto en `launcher-config.json` antes de compilar. El nombre que muestra Discord proviene de esa aplicación. Si el campo está vacío, la integración queda desactivada.
+El campo `discordApplicationId` identifica la aplicación registrada en el [Portal de Desarrolladores de Discord](https://discord.com/developers/applications). Discord usa el nombre de esa aplicación para el encabezado de la actividad. Puedes cambiarlo en **General Information**. Si cambias de aplicación, copia su **Application ID** como texto a `launcher-config.json` antes de compilar. Si el campo está vacío, la integración queda desactivada.
 
 La actividad aparece al entrar con **Jugar a Legacy** y se retira al salir del servidor o cerrar GTA. Requiere Discord de escritorio abierto, la opción de compartir actividad activada en Discord y el registro local de SA-MP habilitado. El launcher puede seguir ejecutándose en segundo plano si cierras su ventana durante la partida.
 
