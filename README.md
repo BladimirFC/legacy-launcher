@@ -37,6 +37,7 @@ El paquete no tiene firma de editor de Windows. La conexión real al juego debe 
 - Consulta el protocolo UDP de SA-MP para mostrar jugadores, capacidad y tiempo de respuesta.
 - Abre `samp.exe` con la dirección del servidor y guarda el nombre en la configuración de SA-MP de Windows.
 - Abre exclusivamente invitaciones HTTPS de Discord validadas.
+- Muestra **Jugando a Legacy Launcher** en Discord durante una sesión de **Legacy Roleplay**, con los jugadores conectados y la capacidad del servidor.
 - Diferencia entre servidor sin configurar, sin respuesta y en línea. Si el servidor tiene las consultas UDP desactivadas, puede aparecer sin respuesta aunque permita entrar a jugar.
 
 ## Desarrollo
@@ -62,11 +63,20 @@ Antes de compilar, edita `launcher-config.json`:
   "name": "Legacy",
   "serverHost": "",
   "serverPort": 7777,
-  "discordUrl": ""
+  "discordUrl": "",
+  "discordApplicationId": ""
 }
 ```
 
 Sustituye `serverHost` por la IP o el dominio **sin** `samp://`, `http://` ni puerto. Introduce el puerto en `serverPort`. Puedes dejar `discordUrl` vacío hasta disponer de una invitación oficial. Los datos iniciales se aplican a nuevas instalaciones; los usuarios que ya tengan preferencias conservarán sus datos guardados.
+
+### Actividad de Discord
+
+Registra una aplicación llamada **Legacy Launcher** en el [Portal de Desarrolladores de Discord](https://discord.com/developers/applications). Copia el **Application ID** de **General Information** a `discordApplicationId` como texto en `launcher-config.json` antes de compilar. El nombre que muestra Discord proviene de esa aplicación. Si el campo está vacío, la integración queda desactivada.
+
+La actividad aparece al entrar con **Jugar a Legacy** y se retira al salir del servidor o cerrar GTA. Requiere Discord de escritorio abierto, la opción de compartir actividad activada en Discord y el registro local de SA-MP habilitado. El launcher puede seguir ejecutándose en segundo plano si cierras su ventana durante la partida.
+
+El recuento se actualiza cada 30 segundos mediante la consulta UDP de SA-MP y se oculta si el servidor deja de responder a esa consulta. La actividad se limita a la dirección incluida en `launcher-config.json` o, si ese campo está vacío, al servidor configurado en Ajustes al pulsar **Jugar a Legacy**.
 
 ## Compilar para Windows
 

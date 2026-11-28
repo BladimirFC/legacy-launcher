@@ -2,5 +2,6 @@
   "name": "Legacy",
   "serverHost": "",
   "serverPort": 7777,
-  "discordUrl": ""
+  "discordUrl": "",
+  "discordApplicationId": ""
 }
