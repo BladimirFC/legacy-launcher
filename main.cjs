@@ -8,6 +8,8 @@ const { SettingsStore, validateSettings, validateDiscord } = require('./lib/sett
 const { inspectGame, queryServer, launchGame } = require('./lib/samp.cjs');
 const { createUpdateManager, RELEASE_URL } = require('./lib/updater.cjs');
 const { createCefVerifier } = require('./lib/cef.cjs');
+const { createDiscordRpc } = require('./lib/discord-rpc.cjs');
+const { createGamePresence } = require('./lib/game-presence.cjs');
 const cefVerifier = createCefVerifier();
 const UPDATE_FRESHNESS_MS = 60_000;
 
@@ -21,6 +23,9 @@ let statusDestination;
 let launching = false;
 let updates;
 let confirmingUpdate = false;
+let presence;
+let officialServer;
+let quitting = false;
 const rendererPath = path.join(__dirname, 'renderer', 'index.html');
 const rendererUrl = pathToFileURL(rendererPath).href;
 
@@ -98,13 +103,20 @@ function registerHandlers() {
     try {
       await updates.requireCurrent({ maxAgeMs: UPDATE_FRESHNESS_MS });
       const contents = mainWindow.webContents;
-      return await launchGame(store.get(), {
+      const settings = store.get();
+      let presenceSession;
+      const result = await launchGame(settings, {
         prepare: cefVerifier.prepare,
-        beforeLaunch: () => updates.requireCurrent({ maxAgeMs: UPDATE_FRESHNESS_MS }),
+        beforeLaunch: async () => {
+          await updates.requireCurrent({ maxAgeMs: UPDATE_FRESHNESS_MS });
+          presenceSession = await presence?.prepare(officialServer ?? settings).catch(() => null);
+        },
         onProgress: (progress) => {
           if (!contents.isDestroyed()) contents.send('legacy:play-progress', progress);
         },
       });
+      if (!quitting) presence?.start(presenceSession);
+      return result;
     }
     finally { launching = false; }
   });
@@ -187,20 +199,33 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {
     if (mainWindow && mainWindow.isVisible()) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); }
     else if (splashWindow) splashWindow.showInactive();
+    else if (!mainWindow && updates && !quitting) createWindow();
   });
   app.whenReady().then(async () => {
     createSplash();
     let defaults = {};
     let configWarning = '';
+    let discordApplicationId;
     try {
       const config = JSON.parse(await fs.readFile(path.join(__dirname, 'launcher-config.json'), 'utf8'));
       defaults = validateSettings({ serverHost: config.serverHost, serverPort: config.serverPort, discordUrl: config.discordUrl });
+      if (defaults.serverHost) officialServer = defaults;
+      if (typeof config.discordApplicationId === 'string' && /^[1-9]\d{16,19}$/.test(config.discordApplicationId)) {
+        discordApplicationId = config.discordApplicationId;
+      }
     } catch (error) {
       if (error.code !== 'ENOENT') configWarning = 'La configuración inicial no es válida. Introduce los datos del servidor en Ajustes.';
     }
     store = new SettingsStore(app.getPath('userData'), defaults);
     await store.load();
     if (configWarning && !store.warning) store.warning = configWarning;
+    if (discordApplicationId && process.platform === 'win32') {
+      presence = createGamePresence({
+        discord: createDiscordRpc(discordApplicationId),
+        chatlogPath: path.join(app.getPath('documents'), 'GTA San Andreas User Files', 'SAMP', 'chatlog.txt'),
+        onIdle: () => { if (!mainWindow && !quitting) app.quit(); },
+      });
+    }
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     // All packaged Windows builds check for updates; only NSIS installs can apply them.
@@ -224,5 +249,11 @@ if (!app.requestSingleInstanceLock()) {
     dialog.showErrorBox('Legacy Launcher', `No se pudo iniciar el launcher: ${error.message}`);
     app.quit();
   });
-  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+  app.on('before-quit', () => {
+    quitting = true;
+    presence?.stop();
+  });
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin' && !presence?.tracking) app.quit();
+  });
 }
