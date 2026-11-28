@@ -75,7 +75,14 @@ test('presence follows a fresh SA-MP connection, refreshes the count, and clears
   await fs.appendFile(chatlogPath, lines('Connected to {B9C9BF}Legacy Roleplay'));
   await waitFor(() => activities.at(-1)?.state === '24/100 jugadores');
   assert.deepEqual(activities.at(-1), {
-    type: 0, details: 'Legacy Roleplay', state: '24/100 jugadores', timestamps: { start: 1000 },
+    type: 0,
+    details: 'Legacy Roleplay',
+    state: '24/100 jugadores',
+    assets: {
+      large_image: 'https://raw.githubusercontent.com/BladimirFC/legacy-launcher/v0.1.10/assets/icon.png',
+      large_text: 'Legacy Launcher',
+    },
+    timestamps: { start: 1000 },
   });
   assert.equal(queries, 1);
 
