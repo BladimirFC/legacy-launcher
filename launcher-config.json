@@ -3,5 +3,6 @@
   "serverHost": "",
   "serverPort": 7777,
   "discordUrl": "",
-  "discordApplicationId": "1505357433722376313"
+  "discordApplicationId": "1505357433722376313",
+  "gameResourcesManifestUrl": null
 }
