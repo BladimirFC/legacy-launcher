@@ -8,8 +8,9 @@ const { SettingsStore, validateSettings, validateDiscord } = require('./lib/sett
 const { inspectGame, queryServer, launchGame } = require('./lib/samp.cjs');
 const { createUpdateManager, RELEASE_URL } = require('./lib/updater.cjs');
 const { createCefVerifier } = require('./lib/cef.cjs');
+const { createGameResourceUpdater } = require('./lib/game-resources.cjs');
 const { createDiscordRpc } = require('./lib/discord-rpc.cjs');
-const { createGamePresence } = require('./lib/game-presence.cjs');
+const { createGamePresence, listGamePids } = require('./lib/game-presence.cjs');
 const cefVerifier = createCefVerifier();
 const UPDATE_FRESHNESS_MS = 60_000;
 
@@ -22,6 +23,7 @@ let statusPromise;
 let statusDestination;
 let launching = false;
 let updates;
+let gameResources;
 let confirmingUpdate = false;
 let presence;
 let officialServer;
@@ -39,7 +41,10 @@ function trustedHandler(channel, handler) {
 }
 
 function registerHandlers() {
-  trustedHandler('legacy:bootstrap', () => ({ settings: store.get(), version: app.getVersion(), platform: process.platform, warning: store.warning }));
+  trustedHandler('legacy:bootstrap', () => ({
+    settings: store.get(), version: app.getVersion(), platform: process.platform, warning: store.warning,
+    gameResourcesEnabled: gameResources.enabled,
+  }));
   trustedHandler('legacy:save-settings', (settings) => store.save(settings));
   trustedHandler('legacy:update-state', () => updates.getState());
   trustedHandler('legacy:update-check', () => launching ? updates.getState() : updates.check());
@@ -107,6 +112,7 @@ function registerHandlers() {
       let presenceSession;
       const result = await launchGame(settings, {
         prepare: cefVerifier.prepare,
+        prepareResources: gameResources.prepare,
         beforeLaunch: async () => {
           await updates.requireCurrent({ maxAgeMs: UPDATE_FRESHNESS_MS });
           presenceSession = await presence?.prepare(officialServer ?? settings).catch(() => null);
@@ -206,8 +212,10 @@ if (!app.requestSingleInstanceLock()) {
     let defaults = {};
     let configWarning = '';
     let discordApplicationId;
+    let gameResourcesManifestUrl;
     try {
       const config = JSON.parse(await fs.readFile(path.join(__dirname, 'launcher-config.json'), 'utf8'));
+      gameResourcesManifestUrl = config.gameResourcesManifestUrl;
       defaults = validateSettings({ serverHost: config.serverHost, serverPort: config.serverPort, discordUrl: config.discordUrl });
       if (defaults.serverHost) officialServer = defaults;
       if (typeof config.discordApplicationId === 'string' && /^[1-9]\d{16,19}$/.test(config.discordApplicationId)) {
@@ -216,6 +224,14 @@ if (!app.requestSingleInstanceLock()) {
     } catch (error) {
       if (error.code !== 'ENOENT') configWarning = 'La configuración inicial no es válida. Introduce los datos del servidor en Ajustes.';
     }
+    gameResources = createGameResourceUpdater(gameResourcesManifestUrl, {
+      beforeWrite: async () => {
+        const pids = await listGamePids().catch(() => {
+          throw new Error('No se pudo comprobar si GTA está abierto. Cierra el juego y vuelve a pulsar Jugar.');
+        });
+        if (pids.length) throw new Error('Cierra GTA antes de actualizar los recursos de Legacy y vuelve a pulsar Jugar.');
+      },
+    });
     store = new SettingsStore(app.getPath('userData'), defaults);
     await store.load();
     if (configWarning && !store.warning) store.warning = configWarning;

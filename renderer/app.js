@@ -5,6 +5,7 @@ const api = window.legacy;
 let settings = { nickname: '', gamePath: '', serverHost: '', serverPort: 7777, discordUrl: '' };
 let gameValid = false;
 let cefReady = null;
+let gameResourcesEnabled = false;
 let inspectingGame = false;
 let inspectionId = 0;
 let busy = false;
@@ -81,8 +82,8 @@ function updatePlayHint() {
     $('play-hint').textContent = ['idle', 'checking'].includes(updatePhase) ? 'Comprobando versión del launcher…' : 'Actualiza el launcher antes de jugar.';
     return;
   }
-  if (inspectingGame) { $('play-hint').textContent = 'Comprobando archivos del aporte…'; return; }
-  $('play-hint').textContent = !settings.serverHost ? 'Añade la IP del servidor en Ajustes' : !gameValid ? 'Selecciona tu carpeta de GTA San Andreas' : !settings.nickname ? 'Elige tu nombre para comenzar' : cefReady === false ? 'Se preparará CEF antes de entrar.' : 'Todo listo. La ciudad te espera.';
+  if (inspectingGame) { $('play-hint').textContent = 'Comprobando archivos de CEF…'; return; }
+  $('play-hint').textContent = !settings.serverHost ? 'Añade la IP del servidor en Ajustes' : !gameValid ? 'Selecciona tu carpeta de GTA San Andreas' : !settings.nickname ? 'Elige tu nombre para comenzar' : cefReady === false ? 'Se preparará CEF antes de entrar.' : gameResourcesEnabled ? 'Se verificarán los recursos de Legacy antes de entrar.' : 'Todo listo. La ciudad te espera.';
 }
 
 async function refreshStatus() {
@@ -183,6 +184,9 @@ api?.onPlayProgress(({ phase, percent }) => {
     download: `DESCARGANDO CEF · ${percent}%`,
     extract: 'EXTRAYENDO CEF…',
     install: 'INSTALANDO CEF…',
+    'resources-check': 'COMPROBANDO RECURSOS…',
+    'resources-download': `DESCARGANDO RECURSOS · ${percent}%`,
+    'resources-install': 'INSTALANDO RECURSOS…',
     launch: 'ABRIENDO SA-MP…',
   };
   if (!busy || !Object.hasOwn(labels, phase)) return;
@@ -190,7 +194,7 @@ api?.onPlayProgress(({ phase, percent }) => {
   $('play-hint').textContent = labels[phase];
   const progress = $('game-progress');
   progress.hidden = phase === 'launch';
-  if (phase === 'download' && Number.isFinite(percent)) progress.value = Math.max(0, Math.min(100, percent));
+  if (['download', 'resources-download'].includes(phase) && Number.isFinite(percent)) progress.value = Math.max(0, Math.min(100, percent));
   else progress.removeAttribute('value');
 });
 
@@ -230,7 +234,7 @@ $('open-discord').addEventListener('click', async () => {
 function syncPlayGate() {
   $('play').disabled = playing || inspectingGame || updatePhase !== 'current';
   if (!playing) {
-    $('play-text').textContent = updatePhase === 'current' ? (inspectingGame ? 'COMPROBANDO APORTE…' : 'JUGAR A LEGACY')
+    $('play-text').textContent = updatePhase === 'current' ? (inspectingGame ? 'COMPROBANDO CEF…' : 'JUGAR A LEGACY')
       : ['idle', 'checking'].includes(updatePhase) ? 'COMPROBANDO VERSIÓN…'
       : 'ACTUALIZACIÓN REQUERIDA';
   }
@@ -297,6 +301,7 @@ async function start() {
   try {
     const data = await api.bootstrap();
     settings = data.settings;
+    gameResourcesEnabled = data.gameResourcesEnabled === true;
     $('version').textContent = `v${data.version}`;
     if (api.updateState) {
       try { renderUpdate(await api.updateState()); }

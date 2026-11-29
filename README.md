@@ -100,6 +100,27 @@ La fuente de actualizaciones es el repositorio público oficial en HTTPS; electr
 
 Para publicar una nueva versión, aumenta la versión en package.json y package-lock.json en el mismo commit, pasa las pruebas e integra en main. GitHub Actions crea primero una Release borrador con el instalador, su blockmap, ZIP y latest.yml, verifica el paquete durante el build y publica la Release completa. Una versión existente no se sobrescribe; si queda un borrador incompleto, revísalo antes de reintentar.
 
+## Recursos del juego para SA-MP 0.3.7
+
+El launcher mantiene un paquete de modelos DFF y texturas TXD en `modloader/legacy-resources/`. Instala previamente [Mod Loader y un cargador ASI](https://github.com/thelink2012/modloader/blob/master/doc/readme/Readme.md#installing-mod-loader). Se espera `modloader.asi` en la raíz de GTA. Los modelos y texturas deben usar los nombres que reconoce GTA San Andreas.
+
+Para habilitarlo, fija `gameResourcesManifestUrl` en el `launcher-config.json` distribuido con el launcher. Usa la URL HTTPS directa de un servidor controlado por Legacy, sin redirecciones. Con `null` la función queda desactivada. Publica los archivos en `files/` junto al manifiesto. Por ejemplo, un manifiesto en `/samp037/manifest.json` lee `ped_test.dff` de `/samp037/files/ped_test.dff` en el mismo servidor.
+
+El manifiesto tiene `schemaVersion: 1` y un arreglo `files` con `path`, `size` en bytes y `sha256` en hexadecimal minúsculo para cada archivo. Usa nombres de archivo planos, en minúsculas, con letras ASCII, números, guiones o guiones bajos y extensión `.dff` o `.txd`. Se admiten hasta 1024 archivos, 32 MiB por archivo y 512 MiB por paquete. Este ejemplo genera el manifiesto en PowerShell desde la carpeta de publicación.
+
+```powershell
+$files = Get-ChildItem -LiteralPath .\files -File | ForEach-Object {
+    @{ path = $_.Name; size = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+}
+@{ schemaVersion = 1; files = @($files) } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 manifest.json
+```
+
+Sirve el manifiesto con revalidación o sin caché. Prepara los archivos de cada actualización antes de cambiar el manifiesto. Durante la sincronización del servidor, una respuesta incongruente se rechaza y el paquete local previo queda disponible para el próximo intento. Restringe los permisos de publicación al equipo responsable del contenido.
+
+Al pulsar **Jugar a Legacy**, el launcher consulta el manifiesto y verifica el tamaño, la cabecera RenderWare y el SHA-256 de los archivos locales. Descarga únicamente los que falten o hayan cambiado. Verifica el paquete en una carpeta temporal antes de instalarlo y recupera el respaldo si se interrumpe el cambio. Si falla la comprobación, **Jugar a Legacy** permite reintentar y SA-MP permanece cerrado.
+
+Usa otra carpeta de Mod Loader para mods personales. Si la carpeta reservada contiene archivos que el launcher no reconoce como propios, la actualización se detiene y conserva esos archivos. Quita una entrada del manifiesto para retirar el archivo administrado. Un manifiesto con `files: []` retira todos los recursos administrados.
+
 ## Cliente CEF
 
 Desde 0.1.6 el launcher comprueba los archivos CEF al abrirse y al cambiar la carpeta. Al pulsar **Jugar a Legacy**, reutiliza la comprobación correcta en memoria solo si los archivos requeridos conservan sus metadatos; si cambian, vuelve a verificar los hashes correspondientes. Si falta, está desactualizado o no se puede verificar, descarga la versión oficial 1.4.1 desde GitHub, comprueba el tamaño y SHA-256 del paquete y los binarios principales, e instala el cliente completo antes de abrir SA-MP. El paquete pesa unos 176 MB. Las instalaciones antiguas, incluso si están completas, se actualizan una vez. Los archivos sustituidos se conservan en una carpeta `.legacy-cef-respaldo-*` dentro de la carpeta del juego.
