@@ -29,6 +29,17 @@ async function run() {
   assert.equal(config.provider, 'github');
   assert.equal(config.owner, 'BladimirFC');
   assert.equal(config.repo, 'legacy-launcher');
+  const asar = await fs.readFile(path.join(folder, 'win-unpacked', 'resources', 'app.asar'));
+  const header = JSON.parse(asar.toString('utf8',16,16+asar.readUInt32LE(12)));
+  const base = 8 + asar.readUInt32LE(4);
+  const lib = header.files.lib.files;
+  const dll = lib['legacy-client.dll'];
+  assert.equal(dll.size, 2800640);
+  const dllBytes = dll.unpacked ? await fs.readFile(path.join(folder, 'win-unpacked', 'resources', 'app.asar.unpacked', 'lib', 'legacy-client.dll')) : asar.subarray(base+Number(dll.offset),base+Number(dll.offset)+dll.size);
+  assert.equal(dllBytes.length, dll.size);
+  assert.equal(createHash('sha256').update(dllBytes).digest('hex'), 'ff8b9ac51d4e6fa1e3ce704338f387835465927208dd90747306da6c6be55d41');
+  assert.ok(lib['cef-download.cjs'].size > 0);
+  assert.ok(lib['cef-licenses'].files['omp-cef-LICENSE.txt'].size > 0);
   console.log('Release manifest and updater feed verified for ' + version);
 }
 

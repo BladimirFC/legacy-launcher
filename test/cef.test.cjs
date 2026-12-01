@@ -119,18 +119,27 @@ test('repair backs up incomplete CEF, including the previous loader', async (t) 
 test('bad downloads and missing archive contents leave the previous files intact', async (t) => {
   const directory = await gameFolder(t);
   await fs.writeFile(path.join(directory, 'cef.asi'), 'old loader');
-  for (const response of [new Response(archiveBytes.subarray(1)), new Response(Buffer.alloc(archiveBytes.length))]) {
+  const cache = path.join(directory, '.legacy-cef-download-cache');
+  const downloadOptions = { attempts: 1, retryDelayMs: 0 };
+  for (const body of [archiveBytes.subarray(1), Buffer.alloc(archiveBytes.length)]) {
+    await fs.rm(cache, {recursive:true, force:true});
     await assert.rejects(ensureCef(directory, {
-      assets, fetchAsset: async () => response, extract: () => assert.fail('Archive must be verified first'),
+      assets, downloadOptions, fetchAsset: async () => new Response(body), extract: () => assert.fail('Archive must be verified first'),
     }), /no pasó la verificación/);
+    assert.equal(await fs.readFile(path.join(directory, 'cef.asi'), 'utf8'), 'old loader');
   }
   await assert.rejects(ensureCef(directory, {
-    assets, fetchAsset: async () => new Response(archiveBytes), extract: async () => {},
+    assets, downloadOptions, fetchAsset: async () => new Response(archiveBytes), extract: async () => {},
   }), /no incluye/);
+  // The verified archive survives extraction failure and is reused without network.
   await assert.rejects(ensureCef(directory, {
-    assets, fetchAsset: async () => { throw new Error('offline'); },
+    assets, downloadOptions, fetchAsset: () => assert.fail('Verified archive should be reused'), extract: async () => {},
+  }), /no incluye/);
+  await fs.rm(cache, {recursive:true, force:true});
+  await assert.rejects(ensureCef(directory, {
+    assets, downloadOptions, fetchAsset: async () => { throw new Error('offline'); },
   }), /Comprueba tu conexión/);
-  assert.deepEqual(await fs.readdir(directory), ['cef.asi']);
+  assert.deepEqual((await fs.readdir(directory)).filter(n=>n!=='.legacy-cef-download-cache'), ['cef.asi']);
   assert.equal(await fs.readFile(path.join(directory, 'cef.asi'), 'utf8'), 'old loader');
 });
 
