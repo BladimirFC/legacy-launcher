@@ -16,7 +16,7 @@ La versión 0.1.9 abre en una ventana nativa de Windows, centrada y ajustada al 
 
 ## Usarlo en Windows
 
-Si descargas el instalador, ejecuta `Legacy-Launcher-0.1.11-Setup.exe` y sigue los pasos. Para usar la versión ZIP:
+Si descargas el instalador, ejecuta `Legacy-Launcher-0.1.14-Setup.exe` y sigue los pasos. Para usar la versión ZIP:
 
 1. Extrae **todo** el ZIP de Windows en una carpeta. No ejecutes el programa desde dentro del ZIP.
 2. Abre `Legacy Launcher.exe`.
@@ -84,7 +84,7 @@ El recuento se actualiza cada 30 segundos mediante la consulta UDP de SA-MP y se
 npm run dist:win
 ```
 
-El resultado aparece en `release/Legacy-Launcher-0.1.11-Windows-x64.zip`. Incluye el ejecutable y los archivos de Electron; hay que distribuir el ZIP completo. Para generar un instalador desde Windows:
+El resultado aparece en `release/Legacy-Launcher-0.1.14-Windows-x64.zip`. Incluye el ejecutable y los archivos de Electron; hay que distribuir el ZIP completo. Para generar un instalador desde Windows:
 
 ```sh
 npm run dist:installer
@@ -123,7 +123,9 @@ Usa otra carpeta de Mod Loader para mods personales. Si la carpeta reservada con
 
 ## Cliente CEF
 
-Desde 0.1.6 el launcher comprueba los archivos CEF al abrirse y al cambiar la carpeta. Al pulsar **Jugar a Legacy**, reutiliza la comprobación correcta en memoria solo si los archivos requeridos conservan sus metadatos; si cambian, vuelve a verificar los hashes correspondientes. Si falta, está desactualizado o no se puede verificar, descarga la versión oficial 1.4.1 desde GitHub, comprueba el tamaño y SHA-256 del paquete y los binarios principales, e instala el cliente completo antes de abrir SA-MP. El paquete pesa unos 176 MB. Las instalaciones antiguas, incluso si están completas, se actualizan una vez. Los archivos sustituidos se conservan en una carpeta `.legacy-cef-respaldo-*` dentro de la carpeta del juego.
+El launcher comprueba CEF al abrirse o al cambiar la carpeta del juego. Al pulsar **Jugar a Legacy**, reutiliza la comprobación mientras los archivos conserven sus metadatos. Si falta CEF, está desactualizado o falla la comprobación, descarga el paquete oficial de **OMP-CEF 1.4.2**, verifica su tamaño y SHA-256 e instala el cliente adaptado de Legacy. La adaptación oculta el chat nativo mientras haya una interfaz interactiva abierta.
+
+La descarga pesa unos 176 MB. Al migrar desde 1.4.1, el launcher guarda los archivos anteriores en una carpeta `.legacy-cef-respaldo-*` dentro de la carpeta de GTA. El plugin CEF del servidor también debe estar en 1.4.2 para que funcionen las interfaces del juego.
 
 Cierra GTA y SA-MP antes de actualizar. El launcher verifica los archivos principales y el marcador de instalación al volver a jugar; no vuelve a descargar un cliente válido. Los otros mods no se modifican. El aporte necesita un cargador ASI para que GTA pueda ejecutar `cef.asi`. Si la descarga falla, vuelve a pulsar **Jugar a Legacy** para reintentar.
 
