@@ -1,12 +1,11 @@
-# Modified omp-cef 1.4.1 client source
+# Modified omp-cef 1.4.2 client source
 
-The files in src/ are the complete replacement source files for the 15 differences from upstream v1.4.1. All other project files are unchanged.
-Upstream: https://github.com/aurora-mp/omp-cef/tree/v1.4.1 (MIT license).
+The files in `src/` are the 15 source files modified from upstream v1.4.2 at commit `baecbeec3e419b49062dd793b26b3da909c86426`. Apply them over the upstream tree to build the Legacy client. [Upstream source](https://github.com/aurora-mp/omp-cef/tree/v1.4.2)
 The client is distributed with the corresponding source changes and license notices. Users may modify and rebuild the client for their own use, including relinking against a modified OpenAL Soft library.
 
 ## Build and relink
 
-Clone the v1.4.1 tag with submodules, copy this directory's src/ files over the upstream src/ tree, and use the Visual Studio 2022 x86 toolchain and CMake 3.31.8. Initialize the dependency submodules. The build used the following dependency revisions:
+Clone the v1.4.2 tag with submodules, copy this directory's `src/` files over the upstream `src/` tree, and use the Visual Studio 2022 x86 toolchain and CMake. The dependency submodules are pinned to these revisions.
 
 - kcp: f4f3a89cc632647dabdcb146932d2afd5591e62e
 - tiny-aes: 23856752fbd139da0b8ca6e471a13d5bcc99a08d
@@ -23,6 +22,6 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A Win32 "-DCMAKE_TOOLCHAIN_FILE=
 cmake --build build --config Release --target Client
 ```
 
-CEF SDK: 158.0.3+g8c29be2+chromium-158.0.8127.18, windows32. Use the pinned SDK downloaded by upstream CMake. The released DLL SHA-256 is ff8b9ac51d4e6fa1e3ce704338f387835465927208dd90747306da6c6be55d41; different local builds need not be byte-identical.
+Upstream CMake downloads the pinned windows32 CEF SDK `158.0.3+g8c29be2+chromium-158.0.8127.18`. The `Compilar el cliente CEF de Legacy` workflow produces `client.dll` and reports its SHA-256. The launcher pins the distributed DLL hash in `lib/cef.cjs`. Local builds may produce different hashes.
 
 These build instructions are not a restriction on exercise of any third-party license. The official launcher checks the exact distributed DLL hash for integrity; a user rebuilding the client can run their own modified build outside the official launcher.
