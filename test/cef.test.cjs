@@ -54,7 +54,7 @@ test('missing CEF is installed before reuse, with progress and unrelated mods pr
     assets, extract: extractFixture,
     fetchAsset: async (url) => {
       assert.equal(new URL(url).hostname, 'github.com');
-      assert.ok(url.endsWith('/v1.4.1/client.zip'));
+      assert.ok(url.endsWith('/v1.4.2/client.zip'));
       return new Response(archiveBytes);
     },
     onProgress: (event) => events.push(event),
@@ -65,7 +65,7 @@ test('missing CEF is installed before reuse, with progress and unrelated mods pr
   assert.equal(events[2].percent, 100);
   assert.deepEqual(await fs.readFile(path.join(directory, 'cef.asi')), loaderBytes);
   assert.equal(await fs.readFile(path.join(directory, 'other.asi'), 'utf8'), 'existing');
-  // The official 1.4.1 archive omits these legacy graphics libraries.
+  // The official client archive omits these legacy graphics libraries.
   for (const name of ['libEGL.dll', 'libGLESv2.dll']) {
     await assert.rejects(fs.access(path.join(directory, 'cef', name)), { code: 'ENOENT' });
   }
@@ -73,13 +73,22 @@ test('missing CEF is installed before reuse, with progress and unrelated mods pr
   assert.deepEqual(await ensureCef(directory, { assets, fetchAsset: () => assert.fail('No download needed') }), { installed: false });
 });
 
-test('a complete but unverified old runtime receives the entire new package', async (t) => {
+test('a complete CEF installation with an old package marker is backed up and upgraded', async (t) => {
   const directory = await gameFolder(t);
   await makeRuntime(directory);
-  await fs.writeFile(path.join(directory, 'cef.asi'), 'old loader');
+  await fs.writeFile(path.join(directory, 'cef.asi'), loaderBytes);
   await fs.writeFile(path.join(directory, 'cef', 'local-settings.json'), '{}');
-  const result = await ensureCef(directory, {
-    assets, extract: extractFixture,
+  const markerName = '.legacy-cef-package.json';
+  const markerPath = path.join(directory, 'cef', markerName);
+  const oldMarker = {
+    archive: 'a30f2a86c6873cc5ed2ca46694c6c1e5a7b76d79f310b6f097a424f042be0452',
+    libcef: createHash('sha256').update('libcef.dll').digest('hex'),
+  };
+  await fs.writeFile(markerPath, JSON.stringify(oldMarker));
+  const verifier = createCefVerifier({ assets });
+  assert.equal((await verifier.check(directory)).ready, false);
+  const result = await verifier.prepare(directory, {
+    extract: extractFixture,
     fetchAsset: async (url) => {
       assert.ok(url.endsWith('/client.zip'));
       return new Response(archiveBytes);
@@ -88,6 +97,8 @@ test('a complete but unverified old runtime receives the entire new package', as
   assert.equal(result.installed, true);
   assert.deepEqual(await fs.readFile(path.join(directory, 'cef.asi')), loaderBytes);
   assert.equal(await fs.readFile(path.join(result.backupPath, 'cef', 'local-settings.json'), 'utf8'), '{}');
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(result.backupPath, 'cef', markerName), 'utf8')), oldMarker);
+  assert.equal(JSON.parse(await fs.readFile(markerPath, 'utf8')).archive, assets.client.sha256);
 });
 
 test('a damaged or mixed runtime is repaired even with a matching package marker', async (t) => {
