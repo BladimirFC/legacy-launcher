@@ -1,0 +1,30 @@
+name: Incorporar el cliente CEF compilado
+
+on:
+  push:
+    branches: [codex/cef-1.4.2]
+    paths: ['.github/workflows/collect-cef-client.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: legacy-cef-client-1.4.2
+          run-id: 47266829641
+          github-token: ${{ github.token }}
+          path: compiled-cef
+      - name: Incorporar client.dll de CEF 1.4.2
+        run: |
+          cp compiled-cef/client.dll lib/legacy-client.dll
+          sha256sum lib/legacy-client.dll
+          stat -c '%s bytes' lib/legacy-client.dll
+          git add lib/legacy-client.dll
+          git -c user.name='Codex' -c user.email='codex@users.noreply.github.com' commit -m 'Incorpora el cliente CEF 1.4.2 compilado para Windows'
+          git push origin HEAD:codex/cef-1.4.2
